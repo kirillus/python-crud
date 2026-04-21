@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TASK//MGR</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@300;400;500;600;700&family=Archivo+Black&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:       #080c0a;
+      --surface:  #0e1410;
+      --border:   #1e2e22;
+      --dim:      #2a3d2e;
+      --muted:    #4a6550;
+      --text:     #d4e8d8;
+      --bright:   #e8f5eb;
+      --accent:   #00ff88;
+      --amber:    #ffcc00;
+      --red:      #ff4455;
+      --todo:     #3d7aed;
+      --progress: #ffaa00;
+      --done:     #00cc66;
+    }
+
+    html, body { height: 100%; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 13px;
+      line-height: 1.6;
+      overflow-x: hidden;
+    }
+
+    /* scanline overlay */
+    body::before {
+      content: '';
+      position: fixed; inset: 0;
+      background: repeating-linear-gradient(
+        to bottom,
+        transparent 0px,
+        transparent 3px,
+        rgba(0,0,0,.12) 3px,
+        rgba(0,0,0,.12) 4px
+      );
+      pointer-events: none;
+      z-index: 9999;
+    }
+
+    /* noise texture */
+    body::after {
+      content: '';
+      position: fixed; inset: 0;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+      pointer-events: none;
+      z-index: 9998;
+      opacity: .5;
+    }
+
+    /* HEADER */
+    header {
+      border-bottom: 1px solid var(--border);
+      padding: 20px 32px;
+      display: flex;
+      align-items: baseline;
+      gap: 16px;
+      position: sticky; top: 0;
+      background: var(--bg);
+      z-index: 100;
+    }
+
+    .logo {
+      font-family: 'Archivo Black', sans-serif;
+      font-size: 22px;
+      letter-spacing: .12em;
+      color: var(--accent);
+      text-shadow: 0 0 20px rgba(0,255,136,.4);
+    }
+
+    .logo span { color: var(--muted); font-size: 14px; }
+
+    .header-meta {
+      margin-left: auto;
+      color: var(--muted);
+      font-size: 11px;
+      letter-spacing: .08em;
+    }
+
+    #clock { color: var(--amber); }
+
+    /* MAIN LAYOUT */
+    main {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 32px 24px 80px;
+    }
+
+    /* SECTION LABEL */
+    .section-label {
+      font-size: 10px;
+      letter-spacing: .2em;
+      color: var(--muted);
+      text-transform: uppercase;
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .section-label::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: var(--border);
+    }
+
+    /* ADD FORM */
+    .add-panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 20px 24px;
+      margin-bottom: 32px;
+      position: relative;
+      overflow: hidden;
+    }
+    .add-panel::before {
+      content: '';
+      position: absolute; left: 0; top: 0; bottom: 0;
+      width: 3px;
+      background: var(--accent);
+      box-shadow: 0 0 12px var(--accent);
+    }
+
+    .form-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr auto auto;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .form-row + .form-row { margin-top: 10px; }
+
+    input, textarea, select {
+      background: var(--bg);
+      border: 1px solid var(--dim);
+      color: var(--bright);
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 13px;
+      padding: 8px 12px;
+      outline: none;
+      width: 100%;
+      transition: border-color .15s, box-shadow .15s;
+    }
+    input:focus, textarea:focus, select:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px rgba(0,255,136,.1);
+    }
+    input::placeholder, textarea::placeholder { color: var(--muted); }
+    textarea { resize: vertical; min-height: 50px; grid-column: 1 / -1; }
+
+    select option { background: var(--bg); }
+
+    /* BUTTONS */
+    .btn {
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: .1em;
+      text-transform: uppercase;
+      padding: 8px 20px;
+      border: 1px solid;
+      cursor: pointer;
+      transition: all .15s;
+      white-space: nowrap;
+    }
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #000;
+    }
+    .btn-primary:hover {
+      background: transparent;
+      color: var(--accent);
+      box-shadow: 0 0 16px rgba(0,255,136,.3);
+    }
+    .btn-ghost {
+      background: transparent;
+      border-color: var(--dim);
+      color: var(--muted);
+    }
+    .btn-ghost:hover { border-color: var(--red); color: var(--red); }
+
+    /* TASK LIST */
+    #task-list { display: flex; flex-direction: column; gap: 2px; }
+
+    .task-row {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-left: 3px solid transparent;
+      padding: 14px 20px;
+      display: grid;
+      grid-template-columns: auto 1fr auto auto;
+      gap: 14px;
+      align-items: start;
+      animation: slideIn .2s ease;
+      transition: border-color .15s, background .15s;
+    }
+    .task-row:hover { background: #111a13; }
+    .task-row[data-status="todo"]        { border-left-color: var(--todo); }
+    .task-row[data-status="in_progress"] { border-left-color: var(--progress); }
+    .task-row[data-status="done"]        { border-left-color: var(--done); background: #0a110b; }
+    .task-row[data-status="done"] .task-title { text-decoration: line-through; color: var(--muted); }
+
+    .task-id {
+      color: var(--muted);
+      font-size: 11px;
+      padding-top: 2px;
+      min-width: 36px;
+    }
+
+    .task-body { min-width: 0; }
+    .task-title {
+      font-weight: 500;
+      color: var(--bright);
+      margin-bottom: 2px;
+      word-break: break-word;
+    }
+    .task-desc {
+      color: var(--muted);
+      font-size: 11px;
+      line-height: 1.5;
+    }
+    .task-meta {
+      font-size: 10px;
+      color: var(--dim);
+      margin-top: 4px;
+    }
+
+    .status-badge {
+      font-size: 10px;
+      letter-spacing: .1em;
+      text-transform: uppercase;
+      padding: 3px 10px;
+      border: 1px solid;
+      cursor: pointer;
+      font-weight: 600;
+      white-space: nowrap;
+      transition: all .15s;
+      align-self: center;
+    }
+    .status-badge[data-status="todo"]        { color: var(--todo);     border-color: var(--todo);     }
+    .status-badge[data-status="in_progress"] { color: var(--progress); border-color: var(--progress); }
+    .status-badge[data-status="done"]        { color: var(--done);     border-color: var(--done);     }
+    .status-badge:hover { opacity: .7; }
+
+    .delete-btn {
+      background: none;
+      border: none;
+      color: var(--dim);
+      cursor: pointer;
+      font-size: 16px;
+      padding: 2px 6px;
+      line-height: 1;
+      transition: color .15s;
+      align-self: center;
+    }
+    .delete-btn:hover { color: var(--red); }
+
+    /* EMPTY STATE */
+    .empty {
+      text-align: center;
+      padding: 60px 20px;
+      color: var(--muted);
+      border: 1px dashed var(--border);
+    }
+    .empty-icon { font-size: 32px; margin-bottom: 12px; opacity: .4; }
+    .empty p { font-size: 12px; letter-spacing: .1em; }
+
+    /* STATUS BAR */
+    .statusbar {
+      position: fixed; bottom: 0; left: 0; right: 0;
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      padding: 6px 32px;
+      display: flex; gap: 24px;
+      font-size: 11px; color: var(--muted);
+      z-index: 100;
+    }
+    .statusbar span { display: flex; align-items: center; gap: 6px; }
+    .dot { width: 6px; height: 6px; border-radius: 50%; }
+    .dot-todo     { background: var(--todo); }
+    .dot-progress { background: var(--progress); }
+    .dot-done     { background: var(--done); }
+    #conn-indicator { margin-left: auto; }
+    #conn-indicator.ok  { color: var(--done); }
+    #conn-indicator.err { color: var(--red); }
+
+    /* TOAST */
+    #toast {
+      position: fixed; bottom: 40px; right: 24px;
+      background: var(--surface);
+      border: 1px solid var(--accent);
+      color: var(--accent);
+      font-size: 12px;
+      padding: 10px 18px;
+      letter-spacing: .08em;
+      opacity: 0;
+      transform: translateY(8px);
+      transition: all .2s;
+      pointer-events: none;
+      z-index: 9997;
+    }
+    #toast.show { opacity: 1; transform: translateY(0); }
+    #toast.err  { border-color: var(--red); color: var(--red); }
+
+    @keyframes slideIn {
+      from { opacity: 0; transform: translateX(-8px); }
+      to   { opacity: 1; transform: translateX(0); }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo">TASK<span>//</span>MGR</div>
+  <div class="header-meta">SYS:<span id="clock">--:--:--</span></div>
+</header>
+
+<main>
+  <div class="section-label">NEW_TASK</div>
+
+  <div class="add-panel">
+    <div class="form-row">
+      <input id="inp-title" type="text" placeholder="Task title..." />
+      <select id="inp-status">
+        <option value="todo">TODO</option>
+        <option value="in_progress">IN_PROGRESS</option>
+        <option value="done">DONE</option>
+      </select>
+      <button class="btn btn-primary" onclick="addTask()">+ ADD</button>
+      <button class="btn btn-ghost" onclick="clearForm()">CLR</button>
+    </div>
+    <div class="form-row">
+      <textarea id="inp-desc" placeholder="Description (optional)..."></textarea>
+    </div>
+  </div>
+
+  <div class="section-label">QUEUE</div>
+  <div id="task-list"></div>
+</main>
+
+<div class="statusbar">
+  <span><span class="dot dot-todo"></span><span id="count-todo">0</span> TODO</span>
+  <span><span class="dot dot-progress"></span><span id="count-progress">0</span> IN_PROGRESS</span>
+  <span><span class="dot dot-done"></span><span id="count-done">0</span> DONE</span>
+  <span id="conn-indicator">● API</span>
+</div>
+
+<div id="toast"></div>
+
+<script>
+  const API = 'http://localhost:8000';
+
+  // Clock
+  function tick() {
+    document.getElementById('clock').textContent =
+      new Date().toTimeString().slice(0,8);
+  }
+  tick(); setInterval(tick, 1000);
+
+  // Toast
+  let toastTimer;
+  function toast(msg, isErr = false) {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.className = 'show' + (isErr ? ' err' : '');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.className = '', 2200);
+  }
+
+  // Status cycle
+  const STATUSES = ['todo', 'in_progress', 'done'];
+  const STATUS_LABELS = { todo: 'TODO', in_progress: 'IN_PROG', done: 'DONE' };
+
+  function nextStatus(current) {
+    return STATUSES[(STATUSES.indexOf(current) + 1) % STATUSES.length];
+  }
+
+  // Format date
+  function fmtDate(iso) {
+    return new Date(iso).toLocaleString('en-CA', {
+      month:'short', day:'numeric',
+      hour:'2-digit', minute:'2-digit', hour12:false
+    });
+  }
+
+  // Render
+  function renderTasks(tasks) {
+    const list = document.getElementById('task-list');
+
+    const counts = { todo: 0, in_progress: 0, done: 0 };
+    tasks.forEach(t => counts[t.status] = (counts[t.status] || 0) + 1);
+    document.getElementById('count-todo').textContent     = counts.todo;
+    document.getElementById('count-progress').textContent = counts.in_progress;
+    document.getElementById('count-done').textContent     = counts.done;
+
+    if (!tasks.length) {
+      list.innerHTML = `
+        <div class="empty">
+          <div class="empty-icon">▣</div>
+          <p>NO TASKS IN QUEUE</p>
+        </div>`;
+      return;
+    }
+
+    list.innerHTML = tasks.map(t => `
+      <div class="task-row" data-id="${t.id}" data-status="${t.status}">
+        <div class="task-id">#${String(t.id).padStart(3,'0')}</div>
+        <div class="task-body">
+          <div class="task-title">${escHtml(t.title)}</div>
+          ${t.description ? `<div class="task-desc">${escHtml(t.description)}</div>` : ''}
+          <div class="task-meta">created ${fmtDate(t.created_at)}</div>
+        </div>
+        <span class="status-badge" data-status="${t.status}"
+              onclick="cycleStatus(${t.id}, '${t.status}')">
+          ${STATUS_LABELS[t.status]}
+        </span>
+        <button class="delete-btn" onclick="deleteTask(${t.id})" title="Delete">✕</button>
+      </div>
+    `).join('');
+  }
+
+  function escHtml(s) {
+    return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  }
+
+  // API calls
+  async function loadTasks() {
+    try {
+      const r = await fetch(`${API}/tasks`);
+      const tasks = await r.json();
+      renderTasks(tasks);
+      const ind = document.getElementById('conn-indicator');
+      ind.textContent = '● API'; ind.className = 'ok';
+    } catch {
+      const ind = document.getElementById('conn-indicator');
+      ind.textContent = '● API'; ind.className = 'err';
+      toast('Cannot reach API', true);
+    }
+  }
+
+  async function addTask() {
+    const title = document.getElementById('inp-title').value.trim();
+    if (!title) { toast('Title required', true); return; }
+
+    const body = {
+      title,
+      description: document.getElementById('inp-desc').value.trim() || null,
+      status: document.getElementById('inp-status').value,
+    };
+
+    try {
+      const r = await fetch(`${API}/tasks`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      if (!r.ok) throw new Error();
+      clearForm();
+      toast('Task added');
+      await loadTasks();
+    } catch { toast('Failed to add task', true); }
+  }
+
+  async function cycleStatus(id, current) {
+    const next = nextStatus(current);
+    try {
+      await fetch(`${API}/tasks/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: next }),
+      });
+      toast(`→ ${STATUS_LABELS[next]}`);
+      await loadTasks();
+    } catch { toast('Update failed', true); }
+  }
+
+  async function deleteTask(id) {
+    try {
+      await fetch(`${API}/tasks/${id}`, { method: 'DELETE' });
+      toast('Task removed');
+      await loadTasks();
+    } catch { toast('Delete failed', true); }
+  }
+
+  function clearForm() {
+    document.getElementById('inp-title').value = '';
+    document.getElementById('inp-desc').value  = '';
+    document.getElementById('inp-status').value = 'todo';
+  }
+
+  // Submit on Enter in title field
+  document.getElementById('inp-title').addEventListener('keydown', e => {
+    if (e.key === 'Enter') addTask();
+  });
+
+  loadTasks();
+</script>
+</body>
+</html>
